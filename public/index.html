@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Learning Streak</title>
+
+<!-- Firebase (loads only if you fill in firebaseConfig below; otherwise the app runs on local storage) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+<style>
+  :root{
+    --white:#ffffff;
+    --paper:#f4f7fb;          /* very light blue-white panels */
+    --navy:#0d1b3e;           /* deep navy */
+    --dark-blue:#1b2c52;      /* dark blue */
+    --sky:#5aa9e6;            /* sky blue */
+    --sky-soft:#cfe6f7;       /* soft sky */
+    --line:#dbe4f0;           /* hairlines */
+    --ink:#16243f;            /* primary text on light */
+
+    --kate:#ec4899;           /* pink */
+    --william:#2f6fed;        /* blue */
+    --tvisha:#22a861;         /* green */
+    --yuna:#9b51e0;           /* purple */
+  }
+
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    font-family:Georgia, 'Times New Roman', serif;
+    background:var(--white);
+    color:var(--ink);
+    -webkit-font-smoothing:antialiased;
+    line-height:1.65;
+  }
+  h1,h2,h3{font-weight:normal;letter-spacing:.5px;margin:0;}
+  button{font-family:inherit;cursor:pointer;}
+
+  /* ---------- NAV ---------- */
+  header.nav{
+    position:sticky;top:0;z-index:50;
+    background:var(--navy);
+    color:var(--white);
+    border-bottom:3px solid var(--sky);
+  }
+  .nav-inner{
+    max-width:1100px;margin:0 auto;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:18px 28px;
+  }
+  .brand{
+    color:var(--white);font-size:1.35rem;letter-spacing:2px;
+    display:flex;align-items:center;gap:12px;
+  }
+  .brand .dots{display:flex;gap:5px;}
+  .brand .dots span{width:11px;height:11px;border-radius:50%;display:inline-block;}
+  nav.tabs{display:flex;gap:6px;flex-wrap:wrap;}
+  nav.tabs button{
+    background:transparent;border:none;color:#c8d6ee;
+    font-size:1rem;letter-spacing:1px;padding:10px 16px;border-radius:8px;
+    transition:background .25s ease,color .25s ease;
+  }
+  nav.tabs button:hover{color:var(--white);background:var(--dark-blue);}
+  nav.tabs button.active{color:var(--white);background:var(--sky);}
+
+  /* ---------- VIEW SYSTEM ---------- */
+  main{max-width:1100px;margin:0 auto;padding:48px 28px 90px;}
+  .view{display:none;}
+  .view.active{display:block;animation:fadeUp .55s ease both;}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(18px);}to{opacity:1;transform:translateY(0);}}
+
+  .eyebrow{color:var(--sky);letter-spacing:3px;text-transform:uppercase;font-size:.78rem;}
+  .page-title{font-size:2.4rem;color:var(--navy);margin:6px 0 8px;}
+  .lead{color:#52617b;max-width:640px;margin:0 0 36px;}
+
+  .panel{
+    background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:28px;
+  }
+  .panel.dark{background:var(--navy);border-color:var(--navy);color:var(--white);}
+  .panel.dark h2,.panel.dark h3{color:var(--white);}
+
+  /* ---------- WELCOME / PODIUM ---------- */
+  .hero{
+    background:var(--navy);color:var(--white);border-radius:20px;
+    padding:46px 40px;margin-bottom:42px;border:1px solid var(--navy);
+  }
+  .hero h1{color:var(--white);font-size:2.7rem;line-height:1.2;margin-bottom:12px;}
+  .hero p{color:#c5d3ec;max-width:560px;margin:0;}
+
+  .podium-wrap{margin-top:10px;}
+  .podium{
+    display:flex;align-items:flex-end;justify-content:center;gap:26px;
+    min-height:300px;padding:24px 10px 0;
+  }
+  .col{display:flex;flex-direction:column;align-items:center;width:150px;}
+  .col .avatar{
+    width:64px;height:64px;border-radius:50%;margin-bottom:12px;
+    display:flex;align-items:center;justify-content:center;
+    color:var(--white);font-size:1.5rem;letter-spacing:1px;
+    border:3px solid var(--white);
+    box-shadow:0 6px 16px rgba(13,27,62,.18);
+  }
+  .col .name{color:var(--navy);font-size:1.15rem;margin-bottom:2px;}
+  .col .count{color:#6a7790;font-size:.85rem;margin-bottom:10px;}
+  .col .bar{
+    width:100%;border-radius:12px 12px 0 0;
+    height:0;transition:height 1.1s cubic-bezier(.2,.8,.2,1);
+    display:flex;align-items:flex-start;justify-content:center;
+    color:var(--white);font-size:1.6rem;padding-top:10px;
+  }
+  .rank-badge{font-size:1.5rem;}
+
+  .stat-row{display:flex;gap:18px;flex-wrap:wrap;margin-top:34px;}
+  .stat{
+    flex:1;min-width:180px;background:var(--paper);border:1px solid var(--line);
+    border-radius:14px;padding:20px 22px;
+  }
+  .stat .big{font-size:2rem;color:var(--navy);}
+  .stat .lbl{color:#6a7790;font-size:.85rem;letter-spacing:1px;}
+
+  /* ---------- CALENDAR ---------- */
+  .cal-controls{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:26px;flex-wrap:wrap;}
+  .scale-toggle{display:flex;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:4px;}
+  .scale-toggle button{
+    background:transparent;border:none;padding:9px 18px;border-radius:9px;color:#5b6a85;
+    letter-spacing:1px;transition:all .25s ease;
+  }
+  .scale-toggle button.active{background:var(--navy);color:var(--white);}
+  .cal-nav{display:flex;align-items:center;gap:14px;}
+  .cal-nav button{
+    background:var(--navy);color:var(--white);border:none;width:40px;height:40px;
+    border-radius:10px;font-size:1.1rem;transition:background .25s ease,transform .15s ease;
+  }
+  .cal-nav button:hover{background:var(--sky);transform:translateY(-1px);}
+  .cal-title{font-size:1.4rem;color:var(--navy);min-width:230px;text-align:center;}
+
+  .legend{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:24px;}
+  .legend .item{display:flex;align-items:center;gap:8px;color:#52617b;font-size:.9rem;}
+  .legend .swatch{width:14px;height:14px;border-radius:50%;}
+
+  /* month grid */
+  .dow{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;margin-bottom:10px;}
+  .dow span{text-align:center;color:#8a97ad;font-size:.8rem;letter-spacing:1px;}
+  .month-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;}
+  .day-cell{
+    aspect-ratio:1/1;background:var(--white);border:1px solid var(--line);border-radius:12px;
+    padding:8px;display:flex;flex-direction:column;justify-content:space-between;
+    transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease;
+  }
+  .day-cell.filled{cursor:pointer;}
+  .day-cell.filled:hover{transform:translateY(-3px);border-color:var(--sky);box-shadow:0 8px 18px rgba(13,27,62,.1);}
+  .day-cell.empty-month{background:transparent;border:none;}
+  .day-cell.today{border-color:var(--sky);border-width:2px;}
+  .day-num{font-size:.9rem;color:#46546e;}
+  .dots{display:flex;gap:4px;flex-wrap:wrap;}
+  .dots .dot{width:10px;height:10px;border-radius:50%;animation:pop .4s ease both;}
+  @keyframes pop{from{transform:scale(0);}to{transform:scale(1);}}
+
+  /* year grid */
+  .year-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:22px;}
+  .mini-month{background:var(--white);border:1px solid var(--line);border-radius:14px;padding:14px;
+    cursor:pointer;transition:transform .18s ease,box-shadow .18s ease,border-color .18s;}
+  .mini-month:hover{transform:translateY(-3px);box-shadow:0 8px 18px rgba(13,27,62,.1);border-color:var(--sky);}
+  .mini-month h4{margin:0 0 10px;color:var(--navy);font-weight:normal;letter-spacing:1px;font-size:1rem;}
+  .mini-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;}
+  .mini-cell{aspect-ratio:1/1;border-radius:3px;background:var(--paper);position:relative;}
+  .mini-cell .mini-dots{display:flex;height:100%;width:100%;border-radius:3px;overflow:hidden;}
+  .mini-cell .mini-dots i{flex:1;}
+
+  /* ---------- DAY MODAL ---------- */
+  .overlay{
+    position:fixed;inset:0;background:rgba(13,27,62,.55);z-index:100;
+    display:none;align-items:flex-start;justify-content:center;padding:50px 20px;overflow:auto;
+  }
+  .overlay.open{display:flex;animation:fadeUp .3s ease both;}
+  .modal{
+    background:var(--white);border-radius:18px;max-width:680px;width:100%;
+    padding:32px;border-top:6px solid var(--sky);
+  }
+  .modal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}
+  .modal-head h3{color:var(--navy);font-size:1.5rem;}
+  .x{background:var(--paper);border:1px solid var(--line);border-radius:8px;width:36px;height:36px;color:#5b6a85;font-size:1.1rem;}
+  .sub-card{
+    border:1px solid var(--line);border-left-width:6px;border-radius:12px;padding:16px 18px;margin-top:16px;
+  }
+  .sub-card .who{display:flex;align-items:center;gap:10px;margin-bottom:6px;}
+  .sub-card .who .chip{width:18px;height:18px;border-radius:50%;}
+  .sub-card .who b{color:var(--navy);letter-spacing:.5px;}
+  .sub-card .who .time{color:#94a1b6;font-size:.8rem;margin-left:auto;}
+  .sub-card p{margin:6px 0 0;color:#37445c;}
+  .sub-card img{max-width:100%;border-radius:10px;margin-top:12px;display:block;}
+  .missing-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px;}
+  .missing-row .add-btn{
+    border:1px dashed var(--line);background:var(--white);border-radius:10px;padding:9px 14px;
+    color:#5b6a85;letter-spacing:.5px;transition:all .2s ease;
+  }
+  .missing-row .add-btn:hover{border-style:solid;}
+
+  /* ---------- SUBMIT FORM ---------- */
+  .who-picker{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0 26px;}
+  .who-btn{
+    flex:1;min-width:140px;background:var(--white);border:2px solid var(--line);border-radius:14px;
+    padding:18px;text-align:center;transition:all .2s ease;color:var(--navy);
+  }
+  .who-btn .ring{width:46px;height:46px;border-radius:50%;margin:0 auto 10px;border:3px solid;transition:background .2s ease;}
+  .who-btn:hover{transform:translateY(-2px);}
+  .who-btn.sel{color:var(--navy);font-weight:600;}
+  label.fld{display:block;color:var(--navy);letter-spacing:.5px;margin:18px 0 8px;}
+  textarea,input[type=date]{
+    width:100%;font-family:inherit;font-size:1rem;border:1px solid var(--line);border-radius:12px;
+    padding:14px;color:var(--ink);background:var(--white);resize:vertical;
+  }
+  textarea{min-height:120px;}
+  .file-drop{
+    border:2px dashed var(--line);border-radius:14px;padding:26px;text-align:center;color:#7a8aa3;
+    transition:border-color .2s ease;cursor:pointer;
+  }
+  .file-drop:hover{border-color:var(--sky);}
+  .file-drop.drag{border-color:var(--sky);background:var(--sky-soft);}
+  .file-drop img{max-height:220px;border-radius:10px;margin-top:12px;}
+  .primary{
+    background:var(--navy);color:var(--white);border:none;border-radius:12px;
+    padding:15px 34px;font-size:1.05rem;letter-spacing:1px;margin-top:26px;
+    transition:background .25s ease,transform .15s ease;
+  }
+  .primary:hover{background:var(--sky);transform:translateY(-1px);}
+  .primary:disabled{opacity:.45;cursor:not-allowed;transform:none;}
+  .note{color:#7a8aa3;font-size:.88rem;margin-top:14px;}
+  .flash{
+    background:var(--sky-soft);border:1px solid var(--sky);color:var(--navy);
+    border-radius:12px;padding:14px 18px;margin-top:20px;display:none;
+  }
+
+  /* ---------- SHOWCASE ---------- */
+  .showcase-card{
+    background:var(--navy);color:var(--white);border-radius:20px;padding:0;overflow:hidden;
+    border:1px solid var(--navy);min-height:300px;
+  }
+  .showcase-inner{padding:42px;animation:fadeUp .5s ease both;}
+  .showcase-inner .who{display:flex;align-items:center;gap:14px;margin-bottom:18px;}
+  .showcase-inner .who .ring{width:54px;height:54px;border-radius:50%;border:3px solid;}
+  .showcase-inner .who b{font-size:1.4rem;color:var(--white);letter-spacing:1px;}
+  .showcase-inner .who span{color:#aebfde;}
+  .showcase-quote{font-size:1.5rem;line-height:1.5;color:var(--white);margin:0 0 18px;}
+  .showcase-inner img{max-width:100%;border-radius:12px;margin-top:6px;}
+  .showcase-empty{padding:60px 42px;text-align:center;color:#aebfde;}
+  .ghost{
+    background:var(--white);color:var(--navy);border:1px solid var(--line);border-radius:12px;
+    padding:13px 26px;letter-spacing:1px;margin-top:26px;transition:all .2s ease;
+  }
+  .ghost:hover{background:var(--sky);color:var(--white);border-color:var(--sky);}
+
+  .empty-state{color:#8a97ad;text-align:center;padding:40px;}
+
+  footer{max-width:1100px;margin:0 auto;padding:0 28px 50px;color:#9aa6ba;font-size:.82rem;}
+
+  /* ---------- AUTH GATE ---------- */
+  #gate{
+    position:fixed;inset:0;z-index:200;background:var(--navy);
+    display:flex;align-items:center;justify-content:center;padding:24px;
+  }
+  #gate.hidden{display:none;}
+  .gate-card{
+    background:var(--white);border-radius:18px;border-top:6px solid var(--sky);
+    padding:40px 36px;max-width:380px;width:100%;text-align:center;
+  }
+  .gate-card .dots{display:flex;gap:6px;justify-content:center;margin-bottom:18px;}
+  .gate-card .dots span{width:12px;height:12px;border-radius:50%;}
+  .gate-card h2{color:var(--navy);font-size:1.6rem;margin-bottom:6px;}
+  .gate-card p{color:#6a7790;margin:0 0 22px;font-size:.92rem;}
+  .gate-card input{
+    width:100%;font-family:inherit;font-size:1rem;
+    border:1px solid var(--line);border-radius:12px;padding:14px;color:var(--ink);
+    margin-bottom:12px;
+  }
+  .gate-card input:focus{outline:none;border-color:var(--sky);}
+  .gate-card button{
+    width:100%;background:var(--navy);color:var(--white);border:none;border-radius:12px;
+    padding:14px;font-size:1.05rem;letter-spacing:1px;margin-top:4px;
+    transition:background .25s ease;
+  }
+  .gate-card button:hover{background:var(--sky);}
+  .gate-card button:disabled{opacity:.5;cursor:not-allowed;}
+  .gate-err{color:var(--kate);font-size:.88rem;margin-top:14px;min-height:1.1em;}
+  /* sign-out button in nav */
+  .signout{
+    background:transparent;border:1px solid #2c3f63;color:#c8d6ee;
+    border-radius:8px;padding:8px 14px;font-size:.85rem;letter-spacing:1px;margin-left:10px;
+    transition:background .25s ease,color .25s ease;display:none;
+  }
+  .signout:hover{background:var(--dark-blue);color:var(--white);}
+  .signout.show{display:inline-block;}
+
+  @media(max-width:680px){
+    .nav-inner{flex-direction:column;gap:14px;}
+    .podium{gap:12px;}.col{width:90px;}
+    .year-grid{grid-template-columns:repeat(2,1fr);}
+    .page-title{font-size:1.9rem;}
+  }
+</style>
+</head>
+<body>
+
+<!-- AUTH GATE -->
+<div id="gate">
+  <div class="gate-card">
+    <div class="dots">
+      <span style="background:var(--kate)"></span>
+      <span style="background:var(--william)"></span>
+      <span style="background:var(--tvisha)"></span>
+      <span style="background:var(--yuna)"></span>
+    </div>
+    <h2 id="gate-heading">Welcome back</h2>
+    <p id="gate-sub">Sign in to your Learning Streak account.</p>
+    <input type="email" id="gate-email" placeholder="Email" autocomplete="username" />
+    <input type="password" id="gate-pass" placeholder="Password" autocomplete="current-password" />
+    <button id="gate-btn">Sign in</button>
+    <div class="gate-err" id="gate-err"></div>
+  </div>
+</div>
+
+<header class="nav">
+  <div class="nav-inner">
+    <div class="brand">
+      <span class="dots">
+        <span style="background:var(--kate)"></span>
+        <span style="background:var(--william)"></span>
+        <span style="background:var(--tvisha)"></span>
+        <span style="background:var(--yuna)"></span>
+      </span>
+      LEARNING STREAK
+    </div>
+    <nav class="tabs">
+      <button data-view="welcome" class="active">Welcome</button>
+      <button data-view="calendar">Calendar</button>
+      <button data-view="submit">Submit</button>
+      <button data-view="showcase">Showcase</button>
+      <button class="signout" id="signout-btn">Sign out</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <!-- ============ WELCOME ============ -->
+  <section class="view active" id="view-welcome">
+    <div class="hero">
+      <div class="eyebrow" style="color:var(--sky)">Four learners, one streak</div>
+      <h1>Keep the streak alive.</h1>
+      <p>Every time Kate, William, Tvisha, or Yuna learns something new, it lands here. Whoever learns the least stays the least.</p>
+    </div>
+
+    <div class="panel">
+      <div class="eyebrow">Standings</div>
+      <h2 class="page-title" style="font-size:1.8rem">The Podium</h2>
+      <div class="podium-wrap">
+        <div class="podium" id="podium"></div>
+      </div>
+    </div>
+
+    <div class="stat-row" id="stat-row"></div>
+  </section>
+
+  <!-- ============ CALENDAR ============ -->
+  <section class="view" id="view-calendar">
+    <div class="eyebrow">Track</div>
+    <h1 class="page-title">Calendar</h1>
+    <p class="lead">Scroll across months and years. Each colored mark shows who advanced their learning that day. Click any day to see what was shared — or add your own.</p>
+
+    <div class="legend">
+      <div class="item"><span class="swatch" style="background:var(--kate)"></span>Kate</div>
+      <div class="item"><span class="swatch" style="background:var(--william)"></span>William</div>
+      <div class="item"><span class="swatch" style="background:var(--tvisha)"></span>Tvisha</div>
+      <div class="item"><span class="swatch" style="background:var(--yuna)"></span>Yuna</div>
+    </div>
+
+    <div class="cal-controls">
+      <div class="scale-toggle" id="scale-toggle">
+        <button data-scale="month" class="active">Month</button>
+        <button data-scale="year">Year</button>
+      </div>
+      <div class="cal-nav">
+        <button id="cal-prev">‹</button>
+        <div class="cal-title" id="cal-title"></div>
+        <button id="cal-next">›</button>
+      </div>
+    </div>
+
+    <div id="cal-body"></div>
+  </section>
+
+  <!-- ============ SUBMIT ============ -->
+  <section class="view" id="view-submit">
+    <div class="eyebrow">Log it</div>
+    <h1 class="page-title">I learned something</h1>
+    <p class="lead">Pick who you are, then show what you learned with a note, a picture, or both.</p>
+
+    <div class="panel">
+      <label class="fld">Who are you?</label>
+      <div class="who-picker" id="who-picker"></div>
+
+      <label class="fld" for="entry-date">Day</label>
+      <input type="date" id="entry-date" />
+
+      <label class="fld" for="entry-text">What did you learn?</label>
+      <textarea id="entry-text" placeholder="A sentence, a takeaway, a win…"></textarea>
+
+      <label class="fld">Add a picture (optional)</label>
+      <div class="file-drop" id="file-drop">
+        <span id="file-label">Click to choose, drag an image here, or paste a screenshot</span>
+        <input type="file" id="entry-image" accept="image/*" hidden />
+        <div id="img-preview"></div>
+      </div>
+
+      <button class="primary" id="submit-btn" disabled>Mark as learned</button>
+      <div class="flash" id="submit-flash"></div>
+      <p class="note" id="submit-note">One entry per person per day. Choose who you are to begin.</p>
+    </div>
+  </section>
+
+  <!-- ============ SHOWCASE ============ -->
+  <section class="view" id="view-showcase">
+    <div class="eyebrow">Spotlight</div>
+    <h1 class="page-title">Accomplishment of the day</h1>
+    <p class="lead">A randomly chosen win from today. Refresh for another.</p>
+    <div id="showcase-body"></div>
+    <button class="ghost" id="showcase-again">Show me another</button>
+  </section>
+</main>
+
+<footer>
+  <span id="backend-note"></span>
+</footer>
+
+<!-- DAY MODAL -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="modal-title">Day</h3>
+      <button class="x" id="modal-close">✕</button>
+    </div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   CONFIG — to make data SHARED across all four people's
+   devices, create a free Firebase project, enable Cloud
+   Firestore, and paste your web-app config below.
+   Leave it blank to run on this browser's local storage.
+   ========================================================= */
+const firebaseConfig = {
+  apiKey: "AIzaSyBBFdYlVY55Q9mPIv83P3lKB-BgEbjUeqk",
+  authDomain: "streak-learner.firebaseapp.com",
+  projectId: "streak-learner",
+  storageBucket: "streak-learner.firebasestorage.app",
+  messagingSenderId: "691447486904",
+  appId: "1:691447486904:web:28df750e4b844a144cd74d",
+  measurementId: "G-869J3Q4Q1Z"
+};
+
+/* ---------- USERS ---------- */
+const USERS = [
+  { id:"kate",    name:"Kate",    color:"var(--kate)",    hex:"#ec4899" },
+  { id:"william", name:"William", color:"var(--william)", hex:"#2f6fed" },
+  { id:"tvisha",  name:"Tvisha",  color:"var(--tvisha)",  hex:"#22a861" },
+  { id:"yuna",    name:"Yuna",    color:"var(--yuna)",    hex:"#9b51e0" },
+];
+const USER = Object.fromEntries(USERS.map(u=>[u.id,u]));
+
+/* ---------- DATE HELPERS ---------- */
+const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
+const DOW=["S","M","T","W","T","F","S"];
+function ymd(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function todayStr(){return ymd(new Date());}
+function parseYmd(s){const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c);}
+
+/* =========================================================
+   BACKEND ABSTRACTION  (Firestore if configured, else local)
+   ========================================================= */
+let entries = [];                 // in-memory mirror, always current
+const listeners = [];             // re-render callbacks
+function onData(cb){listeners.push(cb);cb();}
+function emit(){listeners.forEach(cb=>cb());}
+
+const useFirebase = !!firebaseConfig.projectId;
+let fbDb = null, fbAuth = null, listenerStarted = false;
+
+function initBackend(){
+  if(useFirebase){
+    firebase.initializeApp(firebaseConfig);
+    fbAuth = firebase.auth();
+    fbDb = firebase.firestore();
+    document.getElementById("backend-note").textContent="Connected to shared backend (Firebase). Sign-in required; everyone sees the same data.";
+    // Auth state drives the gate and the data listener.
+    fbAuth.onAuthStateChanged(user=>{
+      if(user){
+        showApp(user);
+        startFirestoreListener();
+      }else{
+        showGate();
+      }
+    });
+  }else{
+    // No Firebase configured -> local-only, no auth gate.
+    document.getElementById("gate").classList.add("hidden");
+    entries = JSON.parse(localStorage.getItem("ls_entries")||"[]");
+    document.getElementById("backend-note").innerHTML="Running on this browser's local storage. Add a Firebase config at the top of the file to enable shared, sign-in-protected data.";
+    emit();
+  }
+}
+
+function startFirestoreListener(){
+  if(listenerStarted)return;
+  listenerStarted=true;
+  fbDb.collection("entries").orderBy("ts").onSnapshot(snap=>{
+    entries = snap.docs.map(d=>({id:d.id,...d.data()}));
+    emit();
+  });
+}
+function saveLocal(){localStorage.setItem("ls_entries",JSON.stringify(entries));}
+
+async function addEntry(entry){
+  entry.ts = Date.now();
+  if(useFirebase){
+    await fbDb.collection("entries").add(entry);
+  }else{
+    entry.id = "e"+entry.ts+Math.random().toString(36).slice(2,6);
+    entries.push(entry);
+    saveLocal();
+    emit();
+  }
+}
+
+/* ---------- QUERIES ---------- */
+function entriesOn(dateStr){return entries.filter(e=>e.date===dateStr);}
+function hasSubmitted(userId,dateStr){return entries.some(e=>e.user===userId && e.date===dateStr);}
+function countByUser(){
+  const c=Object.fromEntries(USERS.map(u=>[u.id,0]));
+  entries.forEach(e=>{if(c[e.user]!==undefined)c[e.user]++;});
+  return c;
+}
+function usersOn(dateStr){
+  const set=new Set(entriesOn(dateStr).map(e=>e.user));
+  return USERS.filter(u=>set.has(u.id));
+}
+
+/* =========================================================
+   NAVIGATION
+   ========================================================= */
+const tabBtns=document.querySelectorAll("nav.tabs button");
+const views=document.querySelectorAll(".view");
+function showView(name){
+  views.forEach(v=>v.classList.toggle("active",v.id==="view-"+name));
+  tabBtns.forEach(b=>b.classList.toggle("active",b.dataset.view===name));
+  window.scrollTo({top:0,behavior:"smooth"});
+  if(name==="showcase") renderShowcase(true);
+}
+tabBtns.forEach(b=>b.addEventListener("click",()=>showView(b.dataset.view)));
+
+/* =========================================================
+   WELCOME / PODIUM
+   ========================================================= */
+function renderPodium(){
+  const counts=countByUser();
+  const ranked=[...USERS].sort((a,b)=>counts[b.id]-counts[a.id]);
+  const max=Math.max(1,...Object.values(counts));
+  const medals=["🥇","🥈","🥉",""];
+  const el=document.getElementById("podium");
+  el.innerHTML="";
+  ranked.forEach((u,i)=>{
+    const h=60+Math.round((counts[u.id]/max)*200);
+    const col=document.createElement("div");
+    col.className="col";
+    col.innerHTML=`
+      <div class="avatar" style="background:${u.color}">${u.name[0]}</div>
+      <div class="name">${u.name}</div>
+      <div class="count">${counts[u.id]} ${counts[u.id]===1?"entry":"entries"}</div>
+      <div class="bar" style="background:${u.color}"><span class="rank-badge">${medals[i]}</span></div>`;
+    el.appendChild(col);
+    const bar=col.querySelector(".bar");
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{bar.style.height=h+"px";}));
+  });
+
+  // stat row
+  const total=entries.length;
+  const days=new Set(entries.map(e=>e.date)).size;
+  const leader=ranked[0];
+  const sr=document.getElementById("stat-row");
+  sr.innerHTML=`
+    <div class="stat"><div class="big">${total}</div><div class="lbl">TOTAL ENTRIES</div></div>
+    <div class="stat"><div class="big">${days}</div><div class="lbl">ACTIVE DAYS</div></div>
+    <div class="stat"><div class="big" style="color:${leader.color}">${total?leader.name:"—"}</div><div class="lbl">CURRENT LEADER</div></div>`;
+}
+
+/* =========================================================
+   CALENDAR
+   ========================================================= */
+let calScale="month";
+let calDate=new Date();
+
+document.querySelectorAll("#scale-toggle button").forEach(b=>{
+  b.addEventListener("click",()=>{
+    calScale=b.dataset.scale;
+    document.querySelectorAll("#scale-toggle button").forEach(x=>x.classList.toggle("active",x===b));
+    renderCalendar();
+  });
+});
+document.getElementById("cal-prev").addEventListener("click",()=>{
+  if(calScale==="month") calDate.setMonth(calDate.getMonth()-1);
+  else calDate.setFullYear(calDate.getFullYear()-1);
+  renderCalendar();
+});
+document.getElementById("cal-next").addEventListener("click",()=>{
+  if(calScale==="month") calDate.setMonth(calDate.getMonth()+1);
+  else calDate.setFullYear(calDate.getFullYear()+1);
+  renderCalendar();
+});
+
+function dotsHtml(dateStr){
+  const us=usersOn(dateStr);
+  if(!us.length) return "";
+  return `<div class="dots">${us.map(u=>`<span class="dot" style="background:${u.color}"></span>`).join("")}</div>`;
+}
+
+function renderCalendar(){
+  const title=document.getElementById("cal-title");
+  const body=document.getElementById("cal-body");
+  if(calScale==="month"){
+    title.textContent=MONTHS[calDate.getMonth()]+" "+calDate.getFullYear();
+    body.innerHTML=monthGrid(calDate.getFullYear(),calDate.getMonth());
+  }else{
+    title.textContent=calDate.getFullYear();
+    let html='<div class="year-grid">';
+    for(let m=0;m<12;m++) html+=miniMonth(calDate.getFullYear(),m);
+    html+="</div>";
+    body.innerHTML=html;
+  }
+  attachCalClicks();
+}
+
+function monthGrid(year,month){
+  const first=new Date(year,month,1).getDay();
+  const days=new Date(year,month+1,0).getDate();
+  let html='<div class="dow">'+DOW.map(d=>`<span>${d}</span>`).join("")+"</div>";
+  html+='<div class="month-grid">';
+  for(let i=0;i<first;i++) html+='<div class="day-cell empty-month"></div>';
+  for(let d=1;d<=days;d++){
+    const ds=year+"-"+String(month+1).padStart(2,"0")+"-"+String(d).padStart(2,"0");
+    const isToday=ds===todayStr();
+    html+=`<div class="day-cell filled ${isToday?'today':''}" data-date="${ds}">
+        <div class="day-num">${d}</div>${dotsHtml(ds)}</div>`;
+  }
+  html+="</div>";
+  return html;
+}
+
+function miniMonth(year,month){
+  const first=new Date(year,month,1).getDay();
+  const days=new Date(year,month+1,0).getDate();
+  let cells="";
+  for(let i=0;i<first;i++) cells+='<div class="mini-cell" style="visibility:hidden"></div>';
+  for(let d=1;d<=days;d++){
+    const ds=year+"-"+String(month+1).padStart(2,"0")+"-"+String(d).padStart(2,"0");
+    const us=usersOn(ds);
+    let inner="";
+    if(us.length){
+      inner=`<div class="mini-dots">${us.map(u=>`<i style="background:${u.color}"></i>`).join("")}</div>`;
+    }
+    cells+=`<div class="mini-cell" data-date="${ds}">${inner}</div>`;
+  }
+  return `<div class="mini-month" data-month="${month}"><h4>${MONTHS[month]}</h4><div class="mini-grid">${cells}</div></div>`;
+}
+
+function attachCalClicks(){
+  if(calScale==="month"){
+    document.querySelectorAll("#cal-body .day-cell.filled").forEach(c=>{
+      c.addEventListener("click",()=>openDay(c.dataset.date));
+    });
+  }else{
+    // click a mini-month header area jumps into that month
+    document.querySelectorAll("#cal-body .mini-month").forEach(mm=>{
+      mm.addEventListener("click",(e)=>{
+        const cell=e.target.closest(".mini-cell");
+        if(cell && cell.dataset.date){openDay(cell.dataset.date);return;}
+        calScale="month";calDate=new Date(calDate.getFullYear(),Number(mm.dataset.month),1);
+        document.querySelectorAll("#scale-toggle button").forEach(x=>x.classList.toggle("active",x.dataset.scale==="month"));
+        renderCalendar();
+      });
+    });
+  }
+}
+
+/* =========================================================
+   DAY MODAL
+   ========================================================= */
+const overlay=document.getElementById("overlay");
+document.getElementById("modal-close").addEventListener("click",closeDay);
+overlay.addEventListener("click",e=>{if(e.target===overlay)closeDay();});
+function closeDay(){overlay.classList.remove("open");}
+
+function openDay(dateStr){
+  const d=parseYmd(dateStr);
+  document.getElementById("modal-title").textContent=
+    MONTHS[d.getMonth()]+" "+d.getDate()+", "+d.getFullYear();
+  const body=document.getElementById("modal-body");
+  const dayEntries=entriesOn(dateStr).sort((a,b)=>a.ts-b.ts);
+  let html="";
+  if(!dayEntries.length){
+    html+=`<p class="empty-state">No one has logged learning on this day yet.</p>`;
+  }else{
+    dayEntries.forEach(e=>{
+      const u=USER[e.user];
+      const t=new Date(e.ts);
+      html+=`<div class="sub-card" style="border-left-color:${u.color}">
+        <div class="who"><span class="chip" style="background:${u.color}"></span>
+          <b>${u.name}</b>
+          <span class="time">${t.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}</span></div>
+        ${e.text?`<p>${escapeHtml(e.text)}</p>`:""}
+        ${e.image?`<img src="${e.image}" alt="submission">`:""}
+      </div>`;
+    });
+  }
+  // who hasn't submitted -> quick add buttons
+  const missing=USERS.filter(u=>!hasSubmitted(u.id,dateStr));
+  if(missing.length){
+    html+=`<div class="missing-row">`;
+    missing.forEach(u=>{
+      html+=`<button class="add-btn" data-add="${u.id}" data-date="${dateStr}"
+        style="border-left:6px solid ${u.color}">+ Submit as ${u.name}</button>`;
+    });
+    html+=`</div>`;
+  }
+  body.innerHTML=html;
+  body.querySelectorAll("[data-add]").forEach(btn=>{
+    btn.addEventListener("click",()=>{
+      closeDay();
+      showView("submit");
+      selectUser(btn.dataset.add);
+      document.getElementById("entry-date").value=btn.dataset.date;
+      refreshSubmitState();
+    });
+  });
+  overlay.classList.add("open");
+}
+function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+
+/* =========================================================
+   SUBMIT
+   ========================================================= */
+let selectedUser=null;
+let pendingImage="";
+
+function buildWhoPicker(){
+  const wrap=document.getElementById("who-picker");
+  wrap.innerHTML="";
+  USERS.forEach(u=>{
+    const b=document.createElement("button");
+    b.className="who-btn";b.dataset.user=u.id;
+    b.innerHTML=`<div class="ring" style="border-color:${u.color}"></div>${u.name}`;
+    b.addEventListener("click",()=>selectUser(u.id));
+    wrap.appendChild(b);
+  });
+}
+function selectUser(id){
+  selectedUser=id;
+  const u=USER[id];
+  document.querySelectorAll(".who-btn").forEach(b=>{
+    const on=b.dataset.user===id;
+    const c=USER[b.dataset.user].color;
+    b.classList.toggle("sel",on);
+    b.style.background="var(--white)";
+    b.style.borderColor=on?c:"var(--line)";
+    const ring=b.querySelector(".ring");
+    if(ring)ring.style.background=on?c:"transparent";
+  });
+  refreshSubmitState();
+}
+
+const dateInput=document.getElementById("entry-date");
+const textInput=document.getElementById("entry-text");
+const submitBtn=document.getElementById("submit-btn");
+const submitNote=document.getElementById("submit-note");
+const flash=document.getElementById("submit-flash");
+
+dateInput.addEventListener("change",refreshSubmitState);
+textInput.addEventListener("input",refreshSubmitState);
+
+function refreshSubmitState(){
+  flash.style.display="none";
+  if(!selectedUser){submitBtn.disabled=true;submitNote.textContent="Choose who you are to begin.";return;}
+  const date=dateInput.value||todayStr();
+  if(hasSubmitted(selectedUser,date)){
+    submitBtn.disabled=true;
+    submitNote.textContent=`${USER[selectedUser].name} has already logged learning on ${date}. Pick another day to add more.`;
+    return;
+  }
+  const hasContent=textInput.value.trim()||pendingImage;
+  submitBtn.disabled=!hasContent;
+  submitNote.textContent=hasContent?"Ready when you are.":"Add a note or a picture.";
+}
+
+/* image picking + compression */
+const fileDrop=document.getElementById("file-drop");
+const fileInput=document.getElementById("entry-image");
+const fileLabel=document.getElementById("file-label");
+const imgPreview=document.getElementById("img-preview");
+fileDrop.addEventListener("click",()=>fileInput.click());
+fileInput.addEventListener("change",()=>handleImageFile(fileInput.files[0]));
+
+function handleImageFile(f){
+  if(!f||!f.type||!f.type.startsWith("image/"))return;
+  compressImage(f,dataUrl=>{
+    pendingImage=dataUrl;
+    fileLabel.textContent="Change image";
+    imgPreview.innerHTML=`<img src="${dataUrl}" alt="preview">`;
+    refreshSubmitState();
+  });
+}
+
+/* drag & drop onto the drop zone */
+["dragenter","dragover"].forEach(ev=>fileDrop.addEventListener(ev,e=>{
+  e.preventDefault();e.stopPropagation();fileDrop.classList.add("drag");
+}));
+["dragleave","dragend"].forEach(ev=>fileDrop.addEventListener(ev,e=>{
+  e.preventDefault();e.stopPropagation();fileDrop.classList.remove("drag");
+}));
+fileDrop.addEventListener("drop",e=>{
+  e.preventDefault();e.stopPropagation();fileDrop.classList.remove("drag");
+  const dt=e.dataTransfer;
+  if(dt&&dt.files&&dt.files.length)handleImageFile(dt.files[0]);
+});
+
+/* paste a screenshot from the clipboard while on the submit page */
+window.addEventListener("paste",e=>{
+  if(!document.getElementById("view-submit").classList.contains("active"))return;
+  const items=e.clipboardData&&e.clipboardData.items;
+  if(!items)return;
+  for(const it of items){
+    if(it.type&&it.type.startsWith("image/")){
+      handleImageFile(it.getAsFile());
+      e.preventDefault();
+      break;
+    }
+  }
+});
+function compressImage(file,cb){
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    const img=new Image();
+    img.onload=()=>{
+      const max=900;
+      let{width,height}=img;
+      if(width>max||height>max){
+        if(width>height){height=Math.round(height*max/width);width=max;}
+        else{width=Math.round(width*max/height);height=max;}
+      }
+      const cv=document.createElement("canvas");
+      cv.width=width;cv.height=height;
+      cv.getContext("2d").drawImage(img,0,0,width,height);
+      cb(cv.toDataURL("image/jpeg",0.78));
+    };
+    img.src=ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+submitBtn.addEventListener("click",async()=>{
+  if(!selectedUser)return;
+  const date=dateInput.value||todayStr();
+  if(hasSubmitted(selectedUser,date)){refreshSubmitState();return;}
+  submitBtn.disabled=true;
+  await addEntry({
+    user:selectedUser,
+    date,
+    text:textInput.value.trim(),
+    image:pendingImage||""
+  });
+  // reset
+  textInput.value="";pendingImage="";
+  imgPreview.innerHTML="";fileLabel.textContent="Click to choose, drag an image here, or paste a screenshot";fileInput.value="";
+  flash.style.display="block";
+  flash.textContent=`Logged! ${USER[selectedUser].name}'s streak grows. 🎉`;
+  refreshSubmitState();
+});
+
+/* =========================================================
+   SHOWCASE
+   ========================================================= */
+let lastShowcaseId=null;
+function renderShowcase(reset){
+  const body=document.getElementById("showcase-body");
+  const pool=entriesOn(todayStr());
+  const useToday=pool.length>0;
+  const source=useToday?pool:entries;
+  if(!source.length){
+    body.innerHTML=`<div class="showcase-card"><div class="showcase-empty">
+      Nothing has been logged yet. Be the first on the Submit page!</div></div>`;
+    return;
+  }
+  let pick;
+  if(source.length===1){pick=source[0];}
+  else{
+    do{pick=source[Math.floor(Math.random()*source.length)];}while(pick.id===lastShowcaseId);
+  }
+  lastShowcaseId=pick.id;
+  const u=USER[pick.user];
+  const d=parseYmd(pick.date);
+  body.innerHTML=`<div class="showcase-card"><div class="showcase-inner">
+      <div class="who">
+        <div class="ring" style="border-color:${u.color}"></div>
+        <div><b>${u.name}</b><br><span>${useToday?"Today":MONTHS[d.getMonth()]+" "+d.getDate()+", "+d.getFullYear()}</span></div>
+      </div>
+      ${pick.text?`<p class="showcase-quote">“${escapeHtml(pick.text)}”</p>`:`<p class="showcase-quote">Shared a picture of what they learned.</p>`}
+      ${pick.image?`<img src="${pick.image}" alt="accomplishment">`:""}
+    </div></div>`;
+}
+document.getElementById("showcase-again").addEventListener("click",()=>renderShowcase());
+
+/* =========================================================
+   AUTH GATE (Firebase Email/Password)
+   ========================================================= */
+const gate=document.getElementById("gate");
+const gEmail=document.getElementById("gate-email");
+const gPass=document.getElementById("gate-pass");
+const gBtn=document.getElementById("gate-btn");
+const gErr=document.getElementById("gate-err");
+const signoutBtn=document.getElementById("signout-btn");
+
+function showGate(){
+  gate.classList.remove("hidden");
+  signoutBtn.classList.remove("show");
+  setTimeout(()=>gEmail.focus(),100);
+}
+function showApp(user){
+  gate.classList.add("hidden");
+  signoutBtn.classList.add("show");
+}
+
+function friendlyAuthError(code){
+  const map={
+    "auth/invalid-email":"That email doesn't look right.",
+    "auth/missing-password":"Enter a password.",
+    "auth/invalid-credential":"Email or password is incorrect.",
+    "auth/wrong-password":"Email or password is incorrect.",
+    "auth/user-not-found":"No account with that email.",
+    "auth/too-many-requests":"Too many attempts. Wait a moment and try again."
+  };
+  return map[code]||"Something went wrong. Please try again.";
+}
+
+async function handleAuth(){
+  const email=gEmail.value.trim(), pass=gPass.value;
+  if(!email||!pass){gErr.textContent="Enter your email and password.";return;}
+  gBtn.disabled=true;gErr.textContent="";
+  try{
+    await fbAuth.signInWithEmailAndPassword(email,pass);
+    gPass.value="";
+    // onAuthStateChanged will reveal the app.
+  }catch(err){
+    gErr.textContent=friendlyAuthError(err.code);
+  }finally{
+    gBtn.disabled=false;
+  }
+}
+gBtn.addEventListener("click",handleAuth);
+gPass.addEventListener("keydown",e=>{if(e.key==="Enter")handleAuth();});
+gEmail.addEventListener("keydown",e=>{if(e.key==="Enter")handleAuth();});
+signoutBtn.addEventListener("click",()=>{if(fbAuth)fbAuth.signOut();});
+
+/* =========================================================
+   BOOT
+   ========================================================= */
+buildWhoPicker();
+dateInput.value=todayStr();
+onData(()=>{
+  renderPodium();
+  renderCalendar();
+  refreshSubmitState();
+  if(document.getElementById("view-showcase").classList.contains("active")) renderShowcase(true);
+});
+initBackend();
+</script>
+</body>
+</html>

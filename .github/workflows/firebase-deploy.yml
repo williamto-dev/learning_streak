@@ -1,0 +1,31 @@
+name: Deploy to Firebase Hosting
+
+# Deploys the site automatically whenever you push to the main branch.
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:   # also lets you trigger a deploy manually from the Actions tab
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Firebase CLI
+        run: npm install -g firebase-tools
+
+      - name: Write service account key
+        run: echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT_STREAK_LEARNER }}' > "${{ runner.temp }}/key.json"
+
+      - name: Deploy
+        run: firebase deploy --only hosting --project streak-learner --non-interactive
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/key.json

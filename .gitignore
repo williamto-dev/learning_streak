@@ -1,0 +1,8 @@
+# Firebase local cache
+.firebase/
+
+# Node
+node_modules/
+
+# OS / editor cruft
+.DS_Store
